@@ -1,68 +1,110 @@
 
 import { useAuth } from "../../hooks/useAuth";
+import DashboardLayout from "../../components/layout/DashboardLayout";
+import type { UserRole } from "../../types/auth.types";
+
+const dashboardContent: Record<
+  UserRole,
+  { title: string; description: string }
+> = {
+  super_admin: {
+    title: "Super Admin Dashboard",
+    description:
+      "Manage the FCMS platform, users, administrative hierarchy and overall case activities.",
+  },
+  admin: {
+    title: "Admin Dashboard",
+    description:
+      "Monitor your administrative hierarchy and manage forest cases under your authority.",
+  },
+  moderator: {
+    title: "Moderator Dashboard",
+    description:
+      "Review assigned forest cases and supervise your Data Entry Officers.",
+  },
+  data_entry: {
+    title: "Data Entry Dashboard",
+    description:
+      "Create, update and submit Forest Offence Reports (POR) for review.",
+  },
+};
 
 function DashboardPage() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
 
-  const handleLogout = async () => {
-    await logout();
-  };
+  if (!user) {
+    return null;
+  }
+
+  const content = dashboardContent[user.role];
 
   return (
-    <main className="min-h-screen bg-slate-100 p-6">
-      <div className="mx-auto max-w-5xl">
+    <DashboardLayout>
+      <div className="mx-auto max-w-7xl">
 
-        <header className="flex flex-col justify-between gap-4 rounded-xl bg-white p-6 shadow-sm sm:flex-row sm:items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-green-900">
-              FCMS Dashboard
-            </h1>
-
-            <p className="mt-1 text-sm text-slate-500">
-              Forest Case Management System
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700"
-          >
-            Logout
-          </button>
-        </header>
-
-        <section className="mt-6 rounded-xl bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-800">
-            Welcome to FCMS
-          </h2>
-
-          <p className="mt-3 text-sm text-slate-600">
-            You are successfully authenticated.
+        {/* Page Heading */}
+        <div className="mb-8">
+          <p className="text-sm font-medium text-green-800">
+            Dashboard / Overview
           </p>
 
-          {user && (
-            <div className="mt-5 space-y-2 border-t border-slate-100 pt-5 text-sm">
-              <p>
-                <span className="font-semibold">Name:</span>{" "}
-                {user.name}
-              </p>
+          <h1 className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">
+            {content.title}
+          </h1>
 
-              <p>
-                <span className="font-semibold">Email:</span>{" "}
-                {user.email}
-              </p>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+            {content.description}
+          </p>
+        </div>
 
-              <p>
-                <span className="font-semibold">Role:</span>{" "}
-                {user.role}
-              </p>
-            </div>
-          )}
+        {/* Welcome Card */}
+        <section className="overflow-hidden rounded-2xl bg-[#173d30] p-6 text-white shadow-sm sm:p-8">
+          <p className="text-sm font-medium text-green-200">
+            Welcome back
+          </p>
+
+          <h2 className="mt-2 text-2xl font-bold">
+            {user.name}
+          </h2>
+
+          <p className="mt-3 max-w-xl text-sm leading-6 text-green-100/80">
+            You are successfully logged in to the Forest Case Management
+            System. Your dashboard provides access to the functions
+            assigned to your account.
+          </p>
         </section>
 
+        {/* Initial Dashboard Cards */}
+        <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <p className="text-sm text-slate-500">Account Name</p>
+            <h3 className="mt-3 text-lg font-bold text-slate-800">
+              {user.name}
+            </h3>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <p className="text-sm text-slate-500">Account Role</p>
+            <h3 className="mt-3 text-lg font-bold capitalize text-green-800">
+              {user.role.replace("_", " ")}
+            </h3>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:col-span-2 xl:col-span-1">
+            <p className="text-sm text-slate-500">Account Status</p>
+            <div className="mt-3 flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-green-500" />
+              <h3 className="text-lg font-bold text-green-800">
+                Authenticated
+              </h3>
+            </div>
+          </div>
+
+        </div>
+
       </div>
-    </main>
+    </DashboardLayout>
   );
 }
 
