@@ -18,24 +18,27 @@ const login = async (
   return response.data;
 };
 
+const getMe = async (): Promise<AuthResponse> => {
+  const response = await api.get<AuthResponse>("/auth/me");
+
+  return response.data;
+};
+
 const refresh = async (): Promise<ApiResponse> => {
-  const response = await api.post<ApiResponse>(
-    "/auth/refresh"
-  );
+  const response = await api.post<ApiResponse>("/auth/refresh");
 
   return response.data;
 };
 
 const logout = async (): Promise<ApiResponse> => {
-  const response = await api.post<ApiResponse>(
-    "/auth/logout"
-  );
+  const response = await api.post<ApiResponse>("/auth/logout");
 
   return response.data;
 };
 
 const authService = {
   login,
+  getMe,
   refresh,
   logout,
 };

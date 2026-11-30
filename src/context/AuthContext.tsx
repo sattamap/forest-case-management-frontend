@@ -8,7 +8,10 @@ import {
 import AuthContext from "./auth-context";
 import authService from "../services/auth.service";
 
-import type { AuthUser, LoginCredentials } from "../types/auth.types";
+import type {
+  AuthUser,
+  LoginCredentials,
+} from "../types/auth.types";
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -18,22 +21,32 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const refreshUser = async () => {
+  const getCurrentUser = async (): Promise<void> => {
+    const response = await authService.getMe();
+    setUser(response.data.user);
+  };
+
+  const refreshUser = async (): Promise<void> => {
     try {
-      await authService.refresh();
-      // We'll retrieve the current user using /auth/me
-      // in the next backend authentication lesson.
+      await getCurrentUser();
     } catch {
-      setUser(null);
+      try {
+        await authService.refresh();
+        await getCurrentUser();
+      } catch {
+        setUser(null);
+      }
     }
   };
 
-  const login = async (credentials: LoginCredentials) => {
+  const login = async (
+    credentials: LoginCredentials
+  ): Promise<void> => {
     const response = await authService.login(credentials);
     setUser(response.data.user);
   };
 
-  const logout = async () => {
+  const logout = async (): Promise<void> => {
     try {
       await authService.logout();
     } finally {
