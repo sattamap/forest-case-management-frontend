@@ -1,5 +1,6 @@
 
 import {
+  useCallback,
   useEffect,
   useState,
   type ReactNode,
@@ -21,12 +22,12 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const getCurrentUser = async (): Promise<void> => {
+  const getCurrentUser = useCallback(async (): Promise<void> => {
     const response = await authService.getMe();
     setUser(response.data.user);
-  };
+  }, []);
 
-  const refreshUser = async (): Promise<void> => {
+  const refreshUser = useCallback(async (): Promise<void> => {
     try {
       await getCurrentUser();
     } catch {
@@ -37,22 +38,23 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         setUser(null);
       }
     }
-  };
+  }, [getCurrentUser]);
 
-  const login = async (
-    credentials: LoginCredentials
-  ): Promise<void> => {
-    const response = await authService.login(credentials);
-    setUser(response.data.user);
-  };
+  const login = useCallback(
+    async (credentials: LoginCredentials): Promise<void> => {
+      const response = await authService.login(credentials);
+      setUser(response.data.user);
+    },
+    []
+  );
 
-  const logout = async (): Promise<void> => {
+  const logout = useCallback(async (): Promise<void> => {
     try {
       await authService.logout();
     } finally {
       setUser(null);
     }
-  };
+  }, []);
 
   useEffect(() => {
     const initializeAuth = async () => {
@@ -64,7 +66,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     };
 
     void initializeAuth();
-  }, []);
+  }, [refreshUser]);
 
   return (
     <AuthContext.Provider
