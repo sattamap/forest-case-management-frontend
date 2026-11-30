@@ -1,4 +1,3 @@
-
 import { NavLink } from "react-router-dom";
 import type { UserRole } from "../../types/auth.types";
 
@@ -15,7 +14,7 @@ interface MenuItem {
 const roleMenus: Record<UserRole, MenuItem[]> = {
   super_admin: [
     { label: "Dashboard", path: "/dashboard", icon: "⌂" },
-    { label: "User Management", icon: "♙" },
+    { label: "User Management", path: "/users", icon: "♙" },
     { label: "Case Management", icon: "▤" },
     { label: "All Cases", icon: "▣" },
     { label: "Audit Logs", icon: "◷" },
@@ -51,7 +50,6 @@ function Sidebar({ role }: SidebarProps) {
 
   return (
     <aside className="flex min-h-full w-64 shrink-0 flex-col bg-[#173d30] text-white">
-
       {/* Brand */}
       <div className="border-b border-white/10 px-6 py-6">
         <div className="flex items-center gap-3">
@@ -71,9 +69,7 @@ function Sidebar({ role }: SidebarProps) {
         <p className="text-[10px] font-semibold uppercase tracking-wider text-green-300">
           Logged in as
         </p>
-        <p className="mt-1 text-sm font-semibold">
-          {roleLabels[role]}
-        </p>
+        <p className="mt-1 text-sm font-semibold">{roleLabels[role]}</p>
       </div>
 
       {/* Navigation */}
@@ -107,11 +103,9 @@ function Sidebar({ role }: SidebarProps) {
             >
               <span className="w-5 text-center text-lg">{item.icon}</span>
               <span>{item.label}</span>
-              <span className="ml-auto text-[9px] text-green-300/70">
-                SOON
-              </span>
+              <span className="ml-auto text-[9px] text-green-300/70">SOON</span>
             </div>
-          )
+          ),
         )}
       </nav>
 

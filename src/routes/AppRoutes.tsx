@@ -1,8 +1,8 @@
-
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import LoginPage from "../pages/auth/LoginPage";
 import DashboardPage from "../pages/dashboard/DashboardPage";
+import UserManagementPage from "../pages/users/UserManagementPage";
 
 import ProtectedRoute from "./ProtectedRoute";
 import { useAuth } from "../hooks/useAuth";
@@ -27,9 +27,7 @@ function AppRoutes() {
       <Route
         path="/login"
         element={
-          isAuthenticated
-            ? <Navigate to="/dashboard" replace />
-            : <LoginPage />
+          isAuthenticated ? <Navigate to="/dashboard" replace /> : <LoginPage />
         }
       />
 
@@ -43,14 +41,20 @@ function AppRoutes() {
         }
       />
 
+      <Route
+        path="/users"
+        element={
+          <ProtectedRoute>
+            <UserManagementPage />
+          </ProtectedRoute>
+        }
+      />
+
       {/* Default route */}
       <Route
         path="/"
         element={
-          <Navigate
-            to={isAuthenticated ? "/dashboard" : "/login"}
-            replace
-          />
+          <Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />
         }
       />
 
@@ -58,10 +62,7 @@ function AppRoutes() {
       <Route
         path="*"
         element={
-          <Navigate
-            to={isAuthenticated ? "/dashboard" : "/login"}
-            replace
-          />
+          <Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />
         }
       />
     </Routes>
