@@ -1,4 +1,3 @@
-
 /**
  * Bangladesh POR Form No. 1646
  *
@@ -63,14 +62,40 @@ export interface PORAccused {
   district: string;
 }
 
-// --------------------------------------------------
-// Detailed report
-// --------------------------------------------------
+/**
+ * Accused person information while saving a draft.
+ * Fields can be completed gradually.
+ */
+export type PORAccusedDraft = Partial<PORAccused>;
 
-export interface PORDetailedReport {
-  narrative: string;
+// Tiptap rich-text document types
+
+export interface PORRichTextMark {
+  type: string;
+  attrs?: Record<string, unknown>;
 }
 
+export interface PORRichTextNode {
+  type: string;
+  attrs?: Record<string, unknown>;
+  content?: PORRichTextNode[];
+  marks?: PORRichTextMark[];
+  text?: string;
+}
+
+export interface PORRichTextDocument {
+  type: "doc";
+  content: PORRichTextNode[];
+}
+
+// Page 2: Detailed report
+export interface PORDetailedReport {
+  // Legacy field: supports previously saved reports.
+  narrative?: string;
+
+  // New field: Tiptap editor content.
+  content?: PORRichTextDocument;
+}
 // --------------------------------------------------
 // Forwarding information
 // --------------------------------------------------
@@ -121,8 +146,10 @@ export interface PORFormData {
 // POR submission data
 // --------------------------------------------------
 
-export interface PORSubmissionData
-  extends Omit<PORFormData, "applicableLawsAndSections"> {
+export interface PORSubmissionData extends Omit<
+  PORFormData,
+  "applicableLawsAndSections"
+> {
   applicableLawsAndSections?: string;
 }
 
@@ -139,14 +166,11 @@ export interface PORDraftData {
 
   applicableLawsAndSections?: string;
 
-  accusedPersons?: PORAccused[];
+  accusedPersons?: PORAccusedDraft[];
 
   witnesses?: string[];
 
-  detailedReport?: {
-    narrative?: string;
-  };
-
+  detailedReport?: Partial<PORDetailedReport>;
   accusedStatement?: string;
 
   forwardingInformation?: {

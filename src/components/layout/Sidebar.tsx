@@ -15,26 +15,27 @@ const roleMenus: Record<UserRole, MenuItem[]> = {
   super_admin: [
     { label: "Dashboard", path: "/dashboard", icon: "⌂" },
     { label: "User Management", path: "/users", icon: "♙" },
-    { label: "Case Management", icon: "▤" },
-    { label: "All Cases", icon: "▣" },
+    { label: "All Cases", path: "/cases", icon: "▣" },
     { label: "Audit Logs", icon: "◷" },
     { label: "System Settings", icon: "⚙" },
   ],
+
   admin: [
     { label: "Dashboard", path: "/dashboard", icon: "⌂" },
-    { label: "Case Management", icon: "▤" },
-    { label: "All Cases", icon: "▣" },
+    { label: "All Cases", path: "/cases", icon: "▣" },
     { label: "Reports", icon: "▥" },
   ],
+
   moderator: [
     { label: "Dashboard", path: "/dashboard", icon: "⌂" },
-    { label: "Assigned Cases", icon: "▤" },
+    { label: "Assigned Cases", path: "/cases", icon: "▤" },
     { label: "Data Entry Officers", icon: "♙" },
   ],
+
   data_entry: [
     { label: "Dashboard", path: "/dashboard", icon: "⌂" },
-    { label: "My Cases", icon: "▤" },
-    { label: "Create New Case", icon: "+" },
+    { label: "My Cases", path: "/cases", icon: "▤" },
+    { label: "Create New Case", path: "/cases/new", icon: "+" },
   ],
 };
 

@@ -158,41 +158,28 @@ export interface Case {
 export interface CaseResponse {
   success: boolean;
   message?: string;
-  data: {
-    case: Case;
-  };
+  data: Case;
 }
 
 export interface CaseListResponse {
   success: boolean;
-  message?: string;
+  count: number;
   data: Case[];
 }
 
-// --------------------------------------------------
-// Case list filters
-// --------------------------------------------------
-
-export interface CaseListFilters {
-  page?: number;
-  limit?: number;
-  status?: CaseStatus;
-  reviewLevel?: ReviewLevel;
-  administrativeReviewStatus?: AdministrativeReviewStatus;
-  officialApprovalStatus?: OfficialApprovalStatus;
+export interface CaseHistoryResponse {
+  success: boolean;
+  message?: string;
+  data: CaseHistory[];
 }
 
 // --------------------------------------------------
 // Create and update inputs
 // --------------------------------------------------
 
-export interface CreateCaseInput {
-  formData: Partial<PORFormData>;
-}
+export type CreateCaseInput = PORDraftData;
 
-export interface UpdateCaseDraftInput {
-  formData: Partial<PORFormData>;
-}
+export type UpdateCaseDraftInput = PORDraftData;
 
 // --------------------------------------------------
 // Workflow action inputs

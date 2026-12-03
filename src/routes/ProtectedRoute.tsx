@@ -3,16 +3,21 @@ import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 
 import { useAuth } from "../hooks/useAuth";
+import type { UserRole } from "../types/auth.types";
 
 interface ProtectedRouteProps {
   children: ReactNode;
+  allowedRoles?: UserRole[];
 }
 
-function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { isAuthenticated, isLoading } = useAuth();
+function ProtectedRoute({
+  children,
+  allowedRoles,
+}: ProtectedRouteProps) {
+  const { isAuthenticated, isLoading, user } = useAuth();
   const location = useLocation();
 
-  // Wait until the authentication check is complete.
+  // Wait until authentication is initialized.
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
@@ -28,7 +33,7 @@ function ProtectedRoute({ children }: ProtectedRouteProps) {
   }
 
   // Redirect unauthenticated users to login.
-  if (!isAuthenticated) {
+  if (!isAuthenticated || !user) {
     return (
       <Navigate
         to="/login"
@@ -36,6 +41,11 @@ function ProtectedRoute({ children }: ProtectedRouteProps) {
         state={{ from: location }}
       />
     );
+  }
+
+  // Check whether the logged-in user's role is permitted.
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    return <Navigate to="/dashboard" replace />;
   }
 
   return <>{children}</>;

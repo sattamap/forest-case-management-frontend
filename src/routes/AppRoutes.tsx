@@ -3,6 +3,9 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import LoginPage from "../pages/auth/LoginPage";
 import DashboardPage from "../pages/dashboard/DashboardPage";
 import UserManagementPage from "../pages/users/UserManagementPage";
+import MyCasesPage from "../pages/cases/MyCasesPage";
+import CreateCasePage from "../pages/cases/CreateCasePage";
+import CaseDetailsPage from "../pages/cases/CaseDetailsPage";
 
 import ProtectedRoute from "./ProtectedRoute";
 import { useAuth } from "../hooks/useAuth";
@@ -46,6 +49,42 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <UserManagementPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/cases"
+        element={
+          <ProtectedRoute>
+            <MyCasesPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/cases/new"
+        element={
+          <ProtectedRoute allowedRoles={["data_entry"]}>
+            <CreateCasePage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/cases/:id/edit"
+        element={
+          <ProtectedRoute allowedRoles={["data_entry"]}>
+            <CreateCasePage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/cases/:id"
+        element={
+          <ProtectedRoute>
+            <CaseDetailsPage />
           </ProtectedRoute>
         }
       />
