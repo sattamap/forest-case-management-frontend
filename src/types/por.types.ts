@@ -103,16 +103,16 @@ export interface PORDetailedReport {
 export interface PORForwardingToForestConservator {
   memoNumber: string;
   memoDate: string;
+  forwardingText?: string;
   approval?: PORApproval;
 }
 
 export interface PORForwardingToMagistrate {
   memoNumber: string;
   memoDate: string;
-  magistrateOffice: string;
+  forwardingText?: string;
   approval?: PORApproval;
 }
-
 export interface PORForwardingInformation {
   toForestConservator?: PORForwardingToForestConservator;
   toMagistrate?: PORForwardingToMagistrate;

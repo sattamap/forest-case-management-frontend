@@ -9,8 +9,10 @@ import type {
   CreateCaseInput,
   UpdateCaseDraftInput,
   CaseCommentInput,
+  ForwardCaseInput,
   ReopenCaseInput,
   ForwardOfficialApprovalInput,
+  SaveCaseForwardingMemoInput,
 } from "../types/case.types";
 
 // --------------------------------------------------
@@ -18,9 +20,7 @@ import type {
 // POST /api/cases
 // --------------------------------------------------
 
-export const createCase = async (
-  data: CreateCaseInput,
-): Promise<Case> => {
+export const createCase = async (data: CreateCaseInput): Promise<Case> => {
   const response = await api.post<CaseResponse>("/cases", data);
 
   return response.data.data;
@@ -42,9 +42,7 @@ export const getMyCases = async (): Promise<Case[]> => {
 // GET /api/cases/:id
 // --------------------------------------------------
 
-export const getCaseById = async (
-  caseId: string,
-): Promise<Case> => {
+export const getCaseById = async (caseId: string): Promise<Case> => {
   const response = await api.get<CaseResponse>(`/cases/${caseId}`);
 
   return response.data.data;
@@ -59,10 +57,7 @@ export const updateCaseDraft = async (
   caseId: string,
   data: UpdateCaseDraftInput,
 ): Promise<Case> => {
-  const response = await api.patch<CaseResponse>(
-    `/cases/${caseId}`,
-    data,
-  );
+  const response = await api.patch<CaseResponse>(`/cases/${caseId}`, data);
 
   return response.data.data;
 };
@@ -72,12 +67,8 @@ export const updateCaseDraft = async (
 // PATCH /api/cases/:id/submit
 // --------------------------------------------------
 
-export const submitCase = async (
-  caseId: string,
-): Promise<Case> => {
-  const response = await api.patch<CaseResponse>(
-    `/cases/${caseId}/submit`,
-  );
+export const submitCase = async (caseId: string): Promise<Case> => {
+  const response = await api.patch<CaseResponse>(`/cases/${caseId}/submit`);
 
   return response.data.data;
 };
@@ -87,9 +78,7 @@ export const submitCase = async (
 // GET /api/cases/:id/history
 // --------------------------------------------------
 
-export const getCaseHistory = async (
-  caseId: string,
-) => {
+export const getCaseHistory = async (caseId: string) => {
   const response = await api.get<CaseHistoryResponse>(
     `/cases/${caseId}/history`,
   );
@@ -102,9 +91,7 @@ export const getCaseHistory = async (
 // PATCH /api/cases/:id/review/start
 // --------------------------------------------------
 
-export const startCaseReview = async (
-  caseId: string,
-): Promise<Case> => {
+export const startCaseReview = async (caseId: string): Promise<Case> => {
   const response = await api.patch<CaseResponse>(
     `/cases/${caseId}/review/start`,
   );
@@ -119,7 +106,7 @@ export const startCaseReview = async (
 
 export const forwardCaseToNextLevel = async (
   caseId: string,
-  data: CaseCommentInput,
+  data: ForwardCaseInput,
 ): Promise<Case> => {
   const response = await api.patch<CaseResponse>(
     `/cases/${caseId}/review/forward`,
@@ -191,6 +178,23 @@ export const reopenCase = async (
 ): Promise<Case> => {
   const response = await api.patch<CaseResponse>(
     `/cases/${caseId}/reopen`,
+    data,
+  );
+
+  return response.data.data;
+};
+
+// --------------------------------------------------
+// Save forwarding memo and authenticated user's signature snapshot
+// PATCH /api/cases/:id/forwarding-memo
+// --------------------------------------------------
+
+export const saveCaseForwardingMemo = async (
+  caseId: string,
+  data: SaveCaseForwardingMemoInput,
+): Promise<Case> => {
+  const response = await api.patch<CaseResponse>(
+    `/cases/${caseId}/forwarding-memo`,
     data,
   );
 

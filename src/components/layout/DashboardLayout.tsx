@@ -1,4 +1,5 @@
 
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { useAuth } from "../../hooks/useAuth";
@@ -11,24 +12,32 @@ interface DashboardLayoutProps {
 
 function DashboardLayout({ children }: DashboardLayoutProps) {
   const { user } = useAuth();
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   if (!user) {
     return null;
   }
 
-  return (
-    <div className="flex min-h-screen bg-slate-100">
+  const closeSidebar = () => setIsSidebarOpen(false);
 
-      <Sidebar role={user.role} />
+  return (
+    <div className="flex min-h-screen overflow-x-hidden bg-slate-100">
+      <Sidebar
+        role={user.role}
+        isMobileOpen={isSidebarOpen}
+        onClose={closeSidebar}
+      />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <DashboardHeader />
+        <DashboardHeader
+          onMenuClick={() => setIsSidebarOpen(true)}
+          isMenuOpen={isSidebarOpen}
+        />
 
-        <main className="flex-1 p-5 sm:p-8">
+        <main className="min-w-0 flex-1 p-3 sm:p-5 lg:p-8">
           {children}
         </main>
       </div>
-
     </div>
   );
 }

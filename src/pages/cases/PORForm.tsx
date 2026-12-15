@@ -1,12 +1,20 @@
-import type { PORDraftData, PORAccused } from "../../types/por.types";
-import type { PORValidationError } from "../../utils/porSubmission.utils";
-import RichTextEditor from "../../components/common/RichTextEditor";
-import type { PORRichTextDocument } from "../../types/por.types";
+import { useState } from "react";
+import type { PORDraftData, PORRichTextDocument } from "../../types/por.types";
 
-const NOT_APPLICABLE = "প্রযোজ্য নয়";
+import type { PORValidationError } from "../../utils/porSubmission.utils";
+import { formatBanglaDate, formatBanglaDateTime } from "../../utils/date.utils";
+import BanglaDateInput from "../../components/common/BanglaDateInput";
+
+import RichTextEditor from "../../components/common/RichTextEditor";
+import PORPageOneTemplate from "../../components/common/por/PORPageOneTemplate";
+import type {
+  CaseForwardingSignatures,
+  CaseForwardingSignatureStatuses,
+  ForwardingSignatureStatus,
+} from "../../types/case.types";
 
 const RequiredMark = () => (
-  <span className="ml-1 text-red-600" aria-label="আবশ্যক">
+  <span className="ml-1 text-red-600 print:hidden" aria-label="আবশ্যক">
     *
   </span>
 );
@@ -36,6 +44,23 @@ interface PORFormProps {
   onChange: (data: PORDraftData) => void;
   readOnly?: boolean;
   validationErrors?: PORValidationError[];
+
+  forwardingSignatures?: CaseForwardingSignatures | null;
+  forwardingSignatureStatuses?: CaseForwardingSignatureStatuses | null;
+
+  canEditConservatorMemo?: boolean;
+  canEditMagistrateMemo?: boolean;
+
+  onSaveForwardingMemo?: (
+    target: "toForestConservator" | "toMagistrate",
+    memoNumber: string,
+    memoDate: string,
+    forwardingText: string,
+    signingMethod: "digital" | "physical_pending",
+  ) => void;
+
+  isSavingConservatorMemo?: boolean;
+  isSavingMagistrateMemo?: boolean;
 }
 
 function convertLegacyNarrative(narrative?: string): PORRichTextDocument {
@@ -55,145 +80,137 @@ function convertLegacyNarrative(narrative?: string): PORRichTextDocument {
   };
 }
 
+function ForwardingSignature({
+  signature,
+  status,
+}: {
+  signature?: {
+    name: string;
+    imageUrl: string;
+    designation: string;
+    signedAt: string;
+  } | null;
+  status?: ForwardingSignatureStatus;
+}) {
+  // Digital signature
+  if (signature) {
+    return (
+      <div className="mb-2 flex flex-col items-center text-center">
+        <img
+          src={signature.imageUrl}
+          alt={`${signature.name} signature`}
+          className="mb-1 h-14 max-w-36 object-contain"
+        />
+
+        <p className="text-sm font-semibold">{signature.name}</p>
+        <p className="text-xs">{signature.designation}</p>
+
+        <p className="mt-1 text-[10px] text-slate-500 print:hidden">
+          স্বাক্ষরের সময়: {formatBanglaDateTime(signature.signedAt)}
+        </p>
+      </div>
+    );
+  }
+
+  // Physical signature is pending
+  if (status === "pending_physical_signature") {
+    return (
+      <div className="mb-3 text-center text-xs font-medium text-amber-700">
+        <span className="print:hidden">দৈহিক স্বাক্ষর প্রদান অপেক্ষমাণ</span>
+      </div>
+    );
+  }
+
+  // Physical signature has been confirmed
+  if (status === "physically_signed") {
+    return (
+      <div className="mb-3 text-center text-xs font-medium text-green-700">
+        দৈহিক স্বাক্ষর সম্পন্ন।
+      </div>
+    );
+  }
+
+  // No signature has been saved
+  return (
+    <div className="mb-3 text-center text-xs text-slate-500 print:hidden">
+      স্বাক্ষর এখনো সংরক্ষণ করা হয়নি।
+    </div>
+  );
+}
+
 function PORForm({
   formData,
   onChange,
   readOnly = false,
   validationErrors = [],
+  forwardingSignatures = null,
+  forwardingSignatureStatuses = null,
+  canEditConservatorMemo = false,
+  canEditMagistrateMemo = false,
+  onSaveForwardingMemo,
+  isSavingConservatorMemo = false,
+  isSavingMagistrateMemo = false,
 }: PORFormProps) {
-  const office = formData.officeInformation ?? {};
-  const porNumber = office.porNumber ?? {
-    part1: "",
-    part2: "",
-    part3: "",
-  };
+  const [conservatorMemoNumber, setConservatorMemoNumber] = useState(
+    formData.forwardingInformation?.toForestConservator?.memoNumber ?? "",
+  );
 
-  const offence = formData.offenceInformation ?? {};
+  const [conservatorMemoDate, setConservatorMemoDate] = useState(
+    formData.forwardingInformation?.toForestConservator?.memoDate ?? "",
+  );
 
-  const accusedPersons = formData.accusedPersons ?? [];
-  const witnesses = formData.witnesses ?? [];
+  const [magistrateMemoNumber, setMagistrateMemoNumber] = useState(
+    formData.forwardingInformation?.toMagistrate?.memoNumber ?? "",
+  );
 
-  const updateOffice = (field: keyof typeof office, value: string) => {
-    onChange({
-      ...formData,
-      officeInformation: {
-        ...office,
-        [field]: value,
-      },
-    });
-  };
-
-  const updatePorNumber = (field: keyof typeof porNumber, value: string) => {
-    onChange({
-      ...formData,
-      officeInformation: {
-        ...office,
-        porNumber: {
-          ...porNumber,
-          [field]: value,
-        },
-      },
-    });
-  };
-
-  const updateOffence = (field: keyof typeof offence, value: string) => {
-    onChange({
-      ...formData,
-      offenceInformation: {
-        ...offence,
-        [field]: value,
-      },
-    });
-  };
-
-  const updateAccused = (
-    index: number,
-    field: keyof PORAccused,
-    value: string,
-  ) => {
-    const updated = [...accusedPersons];
-
-    updated[index] = {
-      ...(updated[index] ?? {
-        name: "",
-        fatherName: "",
-        village: "",
-        policeStation: "",
-        district: "",
-      }),
-      [field]: value,
-    };
-
-    onChange({
-      ...formData,
-      accusedPersons: updated,
-    });
-  };
-
-  const addAccused = () => {
-    onChange({
-      ...formData,
-      accusedPersons: [
-        ...accusedPersons,
-        {
-          name: "",
-          fatherName: "",
-          village: "",
-          policeStation: "",
-          district: "",
-        },
-      ],
-    });
-  };
-
-  const removeAccused = (index: number) => {
-    onChange({
-      ...formData,
-      accusedPersons: accusedPersons.filter(
-        (_, currentIndex) => currentIndex !== index,
-      ),
-    });
-  };
-
-  const updateWitness = (index: number, value: string) => {
-    const updated = [...witnesses];
-    updated[index] = value;
-
-    onChange({
-      ...formData,
-      witnesses: updated,
-    });
-  };
-
-  const addWitness = () => {
-    onChange({
-      ...formData,
-      witnesses: [...witnesses, ""],
-    });
-  };
-
-  const removeWitness = (index: number) => {
-    onChange({
-      ...formData,
-      witnesses: witnesses.filter((_, currentIndex) => currentIndex !== index),
-    });
-  };
-
-  const inputClass =
-    "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-700 focus:ring-2 focus:ring-green-100 disabled:bg-slate-100";
-
+  const [magistrateMemoDate, setMagistrateMemoDate] = useState(
+    formData.forwardingInformation?.toMagistrate?.memoDate ?? "",
+  );
   const labelClass = "mb-1.5 block text-sm font-medium text-slate-700";
 
-  const getFieldError = (field: string) =>
-    validationErrors.find((error) => error.field === field)?.message;
-
-  const getInputClass = (field: string) =>
-    `${inputClass} ${getFieldError(field) ? "border-red-500 focus:border-red-500 focus:ring-red-100" : ""}`;
+  const updateForwardingText = (
+    target: "toForestConservator" | "toMagistrate",
+    value: string,
+  ) => {
+    onChange({
+      ...formData,
+      forwardingInformation: {
+        ...formData.forwardingInformation,
+        [target]: {
+          ...formData.forwardingInformation?.[target],
+          forwardingText: value,
+        },
+      },
+    });
+  };
 
   return (
     <div className="space-y-6">
+      <style>
+        {`
+          @media print {
+            @page {
+              size: legal;
+              margin: 0;
+            }
+
+            .por-print-sheet {
+              break-after: page;
+              page-break-after: always;
+              box-shadow: none !important;
+              border: none !important;
+              margin: 0 !important;
+            }
+
+            .por-print-sheet:last-of-type {
+              break-after: auto;
+              page-break-after: auto;
+            }
+          }
+        `}
+      </style>
       {/* Form heading */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+      <div className="print:hidden rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm">
         <p className="text-sm font-semibold text-slate-600">
           বাংলাদেশ ফরম নং ১৬৪৬
         </p>
@@ -208,666 +225,383 @@ function PORForm({
         </p>
       </div>
 
-      {/* 1. Office information */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-5 border-b border-slate-200 pb-3 text-lg font-bold text-slate-800">
-          ১। অফিসের তথ্য
-        </h2>
+      {/* Page 1 - Fixed POR template */}
+      <PORPageOneTemplate
+        formData={formData}
+        onChange={onChange}
+        readOnly={readOnly}
+        validationErrors={validationErrors}
+      />
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <label className={labelClass}>
-              বিভাগ
-              <RequiredMark />
-            </label>
-            <input
-              className={getInputClass("officeInformation.division")}
-              value={office.division ?? ""}
-              onChange={(e) => updateOffice("division", e.target.value)}
-              disabled={readOnly}
-              placeholder="বিভাগের নাম"
-            />
-            <FieldError
-              validationErrors={validationErrors}
-              field="officeInformation.division"
-            />
-          </div>
-
-          <div>
-            <label className={labelClass}>
-              পি.ও.আর মোকদ্দমা নম্বর
-              <RequiredMark />
-            </label>
-
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                className={getInputClass("officeInformation.porNumber.part1")}
-                value={porNumber.part1}
-                onChange={(e) => updatePorNumber("part1", e.target.value)}
-                disabled={readOnly}
-                placeholder="অংশ ১"
-              />
-
-              <input
-                className={getInputClass("officeInformation.porNumber.part2")}
-                value={porNumber.part2}
-                onChange={(e) => updatePorNumber("part2", e.target.value)}
-                disabled={readOnly}
-                placeholder="অংশ ২"
-              />
-
-              <input
-                className={getInputClass("officeInformation.porNumber.part3")}
-                value={porNumber.part3}
-                onChange={(e) => updatePorNumber("part3", e.target.value)}
-                disabled={readOnly}
-                placeholder="অংশ ৩"
-              />
-            </div>
-            <div className="col-span-full grid grid-cols-3 gap-2">
-              <FieldError
-                validationErrors={validationErrors}
-                field="officeInformation.porNumber.part1"
-              />
-              <FieldError
-                validationErrors={validationErrors}
-                field="officeInformation.porNumber.part2"
-              />
-              <FieldError
-                validationErrors={validationErrors}
-                field="officeInformation.porNumber.part3"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className={labelClass}>
-              তারিখ
-              <RequiredMark />
-            </label>
-            <input
-              type="date"
-              className={getInputClass("officeInformation.porDate")}
-              value={office.porDate ?? ""}
-              onChange={(e) => updateOffice("porDate", e.target.value)}
-              disabled={readOnly}
-            />
-            <FieldError
-              validationErrors={validationErrors}
-              field="officeInformation.porDate"
-            />
-          </div>
-
-          <div>
-            <label className={labelClass}>
-              রাজস্ব মোকাম
-              <RequiredMark />
-            </label>
-            <input
-              className={getInputClass("officeInformation.revenueStation")}
-              value={office.revenueStation ?? ""}
-              onChange={(e) => updateOffice("revenueStation", e.target.value)}
-              disabled={readOnly}
-              placeholder="রাজস্ব মোকামের নাম"
-            />
-            <FieldError
-              validationErrors={validationErrors}
-              field="officeInformation.revenueStation"
-            />
-          </div>
-
-          <div>
-            <label className={labelClass}>
-              রেঞ্জ
-              <RequiredMark />
-            </label>
-            <input
-              className={getInputClass("officeInformation.range")}
-              value={office.range ?? ""}
-              onChange={(e) => updateOffice("range", e.target.value)}
-              disabled={readOnly}
-              placeholder="রেঞ্জের নাম"
-            />
-            <FieldError
-              validationErrors={validationErrors}
-              field="officeInformation.range"
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Offence information */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-5 border-b border-slate-200 pb-3 text-lg font-bold text-slate-800">
-          ২। অপরাধের বিবরণ
-        </h2>
-
-        <div className="space-y-5">
-          <div>
-            <label className={labelClass}>
-              অপরাধের ধরন
-              <RequiredMark />
-            </label>
-            <textarea
-              className={getInputClass("offenceInformation.offenceType")}
-              rows={3}
-              value={offence.offenceType ?? ""}
-              onChange={(e) => updateOffence("offenceType", e.target.value)}
-              disabled={readOnly}
-              placeholder="অপরাধের ধরন লিখুন"
-            />
-            <FieldError
-              validationErrors={validationErrors}
-              field="offenceInformation.offenceType"
-            />
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <label className={labelClass}>
-                অপরাধ উদঘাটনের তারিখ ও সময়
-                <RequiredMark />
-              </label>
-
-              <input
-                type="datetime-local"
-                className={getInputClass(
-                  "offenceInformation.discoveryDateTime",
-                )}
-                value={
-                  offence.discoveryDateTime
-                    ? offence.discoveryDateTime.slice(0, 16)
-                    : ""
-                }
-                onChange={(e) =>
-                  updateOffence(
-                    "discoveryDateTime",
-                    e.target.value
-                      ? new Date(e.target.value).toISOString()
-                      : "",
-                  )
-                }
-                disabled={readOnly}
-              />
-              <FieldError
-                validationErrors={validationErrors}
-                field="offenceInformation.discoveryDateTime"
-              />
-            </div>
-
-            <div>
-              <label className={labelClass}>
-                অপরাধ সংঘটনের স্থান
-                <RequiredMark />
-              </label>
-
-              <input
-                className={getInputClass("offenceInformation.offenceLocation")}
-                value={offence.offenceLocation ?? ""}
-                onChange={(e) =>
-                  updateOffence("offenceLocation", e.target.value)
-                }
-                disabled={readOnly}
-                placeholder="অপরাধ সংঘটনের স্থান"
-              />
-              <FieldError
-                validationErrors={validationErrors}
-                field="offenceInformation.offenceLocation"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className={labelClass}>
-              উদঘাটনকারী
-              <RequiredMark />
-            </label>
-
-            <input
-              className={getInputClass("offenceInformation.discoveredBy")}
-              value={offence.discoveredBy ?? ""}
-              onChange={(e) => updateOffence("discoveredBy", e.target.value)}
-              disabled={readOnly}
-              placeholder="উদঘাটনকারী কর্মকর্তার নাম"
-            />
-            <FieldError
-              validationErrors={validationErrors}
-              field="offenceInformation.discoveredBy"
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Applicable laws */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-2 text-lg font-bold text-slate-800">
-          ৩। বন আইন ও বাংলাদেশ দণ্ডবিধির ধারাসমূহের উল্লেখ
-        </h2>
-
-        <p className="mb-4 text-xs text-slate-500">
-          বিভাগীয় বন কর্মকর্তার জন্য নির্ধারিত অংশ।
-        </p>
-
-        <textarea
-          className={inputClass}
-          rows={4}
-          value={formData.applicableLawsAndSections ?? ""}
-          onChange={(e) =>
-            onChange({
-              ...formData,
-              applicableLawsAndSections: e.target.value,
-            })
-          }
-          disabled={readOnly}
-          placeholder="প্রযোজ্য আইন ও ধারাসমূহ লিখুন"
-        />
-      </section>
-
-      {/* 4. Accused persons */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-          <h2 className="text-lg font-bold text-slate-800">
-            ৪। আসামিদের নাম ও ঠিকানা
-          </h2>
-
-          {!readOnly && (
-            <button
-              type="button"
-              onClick={addAccused}
-              className="rounded-lg bg-green-800 px-4 py-2 text-sm font-semibold text-white hover:bg-green-900"
-            >
-              + আসামি যোগ করুন
-            </button>
-          )}
-        </div>
-
-        {accusedPersons.length === 0 ? (
-          <div>
-            <p className="text-sm text-slate-500">
-              এখনো কোনো আসামির তথ্য যোগ করা হয়নি।
+      {/* Page 2 - Detailed report: Legal paper */}
+      <section className="overflow-x-auto rounded-xl border border-slate-300 bg-slate-100 p-3 shadow-sm">
+        <div className="mx-auto box-border min-h-[14in] w-[8.5in] bg-white px-12 py-12 text-slate-900 shadow-md">
+          <div className="mb-5 border-b border-slate-300 pb-3">
+            <p className="text-left text-xs">বাংলাদেশ ফরম নং ১৬৪৬</p>
+            <p className="mt-4 text-xs font-semibold text-green-800">
+              পৃষ্ঠা ২
             </p>
-            <FieldError
-              validationErrors={validationErrors}
-              field="accusedPersons"
+
+            <h2 className="mt-2 text-lg font-bold text-center text-slate-800">
+              সমস্ত ঘটনার বিস্তারিত বর্ণনা সম্বলিত পূর্ণ রিপোর্ট 
+               <RequiredMark />
+            </h2>
+
+            <p className="mt-2 text-xs text-center text-slate-600">
+              অপরাধ সংঘটনের পর একদিনের মধ্যে প্রস্তুত করিতে হইবে।
+            </p>
+          </div>
+
+          <div className="por-page-two-editor">
+            <RichTextEditor
+              content={
+                formData.detailedReport?.content ??
+                convertLegacyNarrative(formData.detailedReport?.narrative)
+              }
+              onChange={(content) =>
+                onChange({
+                  ...formData,
+                  detailedReport: {
+                    ...formData.detailedReport,
+                    content,
+                  },
+                })
+              }
+              readOnly={readOnly}
             />
           </div>
-        ) : (
-          <div className="space-y-5">
-            {accusedPersons.map((person, index) => (
-              <div
-                key={index}
-                className="rounded-lg border border-slate-200 p-4"
-              >
-                <div className="mb-4 flex items-center justify-between">
-                  <h3 className="font-semibold text-slate-700">
-                    আসামি {index + 1}
-                  </h3>
 
-                  {!readOnly && (
-                    <button
-                      type="button"
-                      onClick={() => removeAccused(index)}
-                      className="text-sm font-medium text-red-600 hover:underline"
-                    >
-                      বাদ দিন
-                    </button>
-                  )}
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {(
-                    [
-                      ["name", "নাম"],
-                      ["fatherName", "পিতার নাম"],
-                      ["village", "গ্রাম"],
-                      ["policeStation", "থানা"],
-                      ["district", "জেলা"],
-                    ] as const
-                  ).map(([field, label]) => (
-                    <div key={field}>
-                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                        <label className={labelClass}>
-                          {label}
-                          <RequiredMark />
-                        </label>
-
-                        {field !== "name" && (
-                          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-600">
-                            <input
-                              type="checkbox"
-                              className="h-4 w-4 rounded border-slate-300 text-green-700 focus:ring-green-600"
-                              checked={person[field] === NOT_APPLICABLE}
-                              onChange={(e) =>
-                                updateAccused(
-                                  index,
-                                  field,
-                                  e.target.checked ? NOT_APPLICABLE : "",
-                                )
-                              }
-                              disabled={readOnly}
-                            />
-                            <span>প্রযোজ্য নয় (N/A)</span>
-                          </label>
-                        )}
-                      </div>
-
-                      <input
-                        className={getInputClass(
-                          `accusedPersons.${index}.${field}`,
-                        )}
-                        value={person[field] ?? ""}
-                        onChange={(e) =>
-                          updateAccused(index, field, e.target.value)
-                        }
-                        disabled={
-                          readOnly ||
-                          (field !== "name" && person[field] === NOT_APPLICABLE)
-                        }
-                        placeholder={
-                          field !== "name" && person[field] === NOT_APPLICABLE
-                            ? NOT_APPLICABLE
-                            : `${label} লিখুন`
-                        }
-                      />
-                      <FieldError
-                        validationErrors={validationErrors}
-                        field={`accusedPersons.${index}.${field}`}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+          <FieldError
+            validationErrors={validationErrors}
+            field="detailedReport.narrative"
+          />
+        </div>
       </section>
 
-      {/* 5. Witnesses */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-          <h2 className="text-lg font-bold text-slate-800">
-            ৫। সাক্ষীগণের নাম
-          </h2>
+      {/* Page 3 - Statement of accused: Legal paper */}
+      <section className="overflow-x-auto rounded-xl border border-slate-300 bg-slate-100 p-3 shadow-sm">
+        <div className="mx-auto box-border min-h-[14in] w-[8.5in] bg-white px-12 py-12 text-slate-900 shadow-md">
+          <div className="mb-5 border-b border-slate-300 pb-3">
+            <p className="text-left text-xs">বাংলাদেশ ফরম নং ১৬৪৬</p>
+            <p className="mt-4 text-xs font-semibold text-green-800">
+              পৃষ্ঠা ৩
+            </p>
 
-          {!readOnly && (
-            <button
-              type="button"
-              onClick={addWitness}
-              className="rounded-lg bg-green-800 px-4 py-2 text-sm font-semibold text-white hover:bg-green-900"
-            >
-              + সাক্ষী যোগ করুন
-            </button>
-          )}
+            <h2 className="mt-2 text-lg font-bold text-slate-800">
+              আসামীর জবানবন্দী
+            </h2>
+          </div>
+
+          <label className={labelClass}>আসামীর জবানবন্দী</label>
+
+          <textarea
+            className="min-h-[9in] w-full resize-none border-0 bg-transparent p-0 text-sm leading-8 text-slate-900 outline-none focus:ring-0 disabled:opacity-100"
+            value={formData.accusedStatement ?? ""}
+            onChange={(e) =>
+              onChange({
+                ...formData,
+                accusedStatement: e.target.value,
+              })
+            }
+            disabled={readOnly}
+            placeholder="আসামীর জবানবন্দী লিখুন..."
+          />
         </div>
+      </section>
 
-        {witnesses.length === 0 ? (
-          <p className="text-sm text-slate-500">
-            এখনো কোনো সাক্ষীর নাম যোগ করা হয়নি।
-          </p>
-        ) : (
-          <div className="space-y-3">
-            {witnesses.map((witness, index) => (
-              <div key={index} className="flex items-center gap-3">
+      {/* Page 4 - Official forwarding template */}
+      <section className="por-print-sheet overflow-x-auto rounded-xl border border-slate-300 bg-slate-100 p-3 shadow-sm">
+        <div className="mx-auto box-border min-h-[14in] w-[8.5in] bg-white px-12 py-12 text-slate-900 shadow-md">
+          {/* Official heading */}
+          <div className="mb-8 text-right">
+            <p className="text-left text-xs">বাংলাদেশ ফরম নং ১৬৪৬</p>
+          </div>
+
+          <div className="mb-8 text-center">
+            <h2 className="text-xl font-bold">বন বিভাগ, বাংলাদেশ</h2>
+            <p className="text-sm font-semibold">
+              {formData.officeInformation?.division ?? ""} ডিভিশন
+            </p>
+          </div>
+
+          {/* Automatically populated information from Page 1 */}
+          <div className="mb-10 ml-auto w-[65%] space-y-4 text-sm">
+            <p className="flex flex-wrap items-center gap-2">
+              <span className="whitespace-nowrap">পি.ও.আর মোকদ্দমা নং</span>
+
+              {/* Fraction: part1 as numerator, part2 as denominator */}
+              <span className="inline-flex w-28 flex-col items-center font-semibold">
+                <span className="w-full border-b border-dotted border-slate-700 text-center">
+                  {formData.officeInformation?.porNumber?.part1 ?? ""}
+                </span>
+
+                <span className="w-full text-center">
+                  {formData.officeInformation?.porNumber?.part2 ?? ""}
+                </span>
+              </span>
+
+              <span className="whitespace-nowrap">অব</span>
+
+              <span className="min-w-20 border-b border-dotted border-slate-700 text-center font-semibold">
+                {formData.officeInformation?.porNumber?.part3 ?? ""}
+              </span>
+            </p>
+
+            <p>
+              তারিখঃ{" "}
+              <span className="inline-block min-w-40 border-b border-dotted border-slate-700 text-center">
+                {formatBanglaDate(formData.officeInformation?.porDate)}
+              </span>
+            </p>
+
+            <p className="text-center font-semibold">
+              <span className="border-b border-dotted border-slate-700">
+                {formData.officeInformation?.revenueStation ?? ""}
+              </span>{" "}
+              রাজস্ব মোকাম
+            </p>
+
+            <p className="text-center">
+              <span className="border-b border-dotted border-slate-700">
+                {formData.officeInformation?.range ?? ""}
+              </span>{" "}
+              রেঞ্জ
+            </p>
+          </div>
+
+          {/* Forwarding to Forest Conservator */}
+          <div className="mt-12 space-y-6 text-sm">
+            <div className="ml-auto w-[55%] space-y-4">
+              <p>
+                স্মারক নংঃ{" "}
                 <input
-                  className={inputClass}
-                  value={witness}
-                  onChange={(e) => updateWitness(index, e.target.value)}
-                  disabled={readOnly}
-                  placeholder={`সাক্ষী ${index + 1}-এর নাম`}
+                  className="w-52 border-b border-dotted border-slate-700 bg-transparent outline-none"
+                  value={conservatorMemoNumber}
+                  onChange={(e) => setConservatorMemoNumber(e.target.value)}
+                  disabled={readOnly && !canEditConservatorMemo}
+                />
+              </p>
+
+              <p>
+                তারিখঃ{" "}
+                <BanglaDateInput
+                  value={conservatorMemoDate}
+                  onChange={setConservatorMemoDate}
+                  disabled={readOnly && !canEditConservatorMemo}
+                  ariaLabel="বন সংরক্ষকের স্মারক তারিখ নির্বাচন করুন"
+                />
+              </p>
+            </div>
+
+            <textarea
+              className="mt-10 min-h-24 w-full resize-y border-b border-dotted border-slate-400 bg-transparent text-justify text-sm leading-8 text-slate-900 outline-none focus:border-green-700 print:hidden"
+              value={
+                formData.forwardingInformation?.toForestConservator
+                  ?.forwardingText ??
+                `জব্দ মালের রিপোর্টের কপি ও সময় জারীর জন্য আবেদন পত্রসহ ........ বিভাগের...... বন সংরক্ষকের নিকট প্রেরিত হইল।`
+              }
+              onChange={(e) =>
+                updateForwardingText("toForestConservator", e.target.value)
+              }
+              disabled={readOnly && !canEditConservatorMemo}
+              placeholder="বন সংরক্ষকের নিকট প্রেরণের বিবরণ লিখুন..."
+            />
+            <p className="hidden whitespace-pre-wrap text-justify text-sm leading-8 print:block">
+              {formData.forwardingInformation?.toForestConservator?.forwardingText ??
+                `জব্দ মালের রিপোর্টের কপি ও সময় জারীর জন্য আবেদন পত্রসহ .......
+                 বিভাগের........ বন সংরক্ষকের নিকট প্রেরিত হইল।`}
+            </p>
+
+            <div className="mt-12 flex justify-end">
+              <div className="w-52 text-center">
+                <ForwardingSignature
+                  signature={forwardingSignatures?.toForestConservator}
+                  status={
+                    forwardingSignatureStatuses?.toForestConservator.status
+                  }
                 />
 
-                {!readOnly && (
-                  <button
-                    type="button"
-                    onClick={() => removeWitness(index)}
-                    className="shrink-0 text-sm font-medium text-red-600 hover:underline"
-                  >
-                    বাদ দিন
-                  </button>
+                {canEditConservatorMemo && (
+                  <div className="mb-4 flex flex-col items-center gap-2 print:hidden">
+                    {/* Digital signature */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSaveForwardingMemo?.(
+                          "toForestConservator",
+                          conservatorMemoNumber,
+                          conservatorMemoDate,
+                          formData.forwardingInformation?.toForestConservator?.forwardingText ??
+                            `জব্দ মালের রিপোর্টের কপি ও সময় জারীর জন্য আবেদন পত্রসহ ........ বিভাগের...... বন সংরক্ষকের নিকট প্রেরিত হইল।`,
+                          "digital",
+                        )
+                      }
+                      disabled={
+                        isSavingConservatorMemo ||
+                        !conservatorMemoNumber.trim() ||
+                        !conservatorMemoDate
+                      }
+                      className="rounded-lg bg-green-800 px-4 py-2 text-xs font-semibold text-white hover:bg-green-900 disabled:opacity-50"
+                    >
+                      {isSavingConservatorMemo
+                        ? "Saving..."
+                        : "Save with Digital Signature"}
+                    </button>
+
+                    {/* Physical signature pending */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSaveForwardingMemo?.(
+                          "toForestConservator",
+                          conservatorMemoNumber,
+                          conservatorMemoDate,
+                          formData.forwardingInformation?.toForestConservator?.forwardingText ??
+                            `জব্দ মালের রিপোর্টের কপি ও সময় জারীর জন্য আবেদন পত্রসহ ........ বিভাগের...... বন সংরক্ষকের নিকট প্রেরিত হইল।`,
+                          "physical_pending",
+                        )
+                      }
+                      disabled={
+                        isSavingConservatorMemo ||
+                        !conservatorMemoNumber.trim() ||
+                        !conservatorMemoDate
+                      }
+                      className="rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                    >
+                      Save without Digital Signature
+                    </button>
+                  </div>
                 )}
+
+                <p className="font-semibold">ভারপ্রাপ্ত অফিসার</p>
               </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Page 2 - Detailed report */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="mb-5 border-b border-slate-200 pb-3">
-          <p className="text-xs font-semibold text-green-800">পৃষ্ঠা ২</p>
-
-          <h2 className="mt-2 text-lg font-bold text-slate-800">
-            সমস্ত ঘটনার বিস্তারিত বর্ণনা সম্বলিত পূর্ণ রিপোর্ট
-          </h2>
-
-          <p className="mt-2 text-xs text-slate-500">
-            অপরাধ সংঘটনের পর একদিনের মধ্যে প্রস্তুত করিতে হইবে।
-          </p>
-        </div>
-
-        <label className={labelClass}>
-          ঘটনার পূর্ণ বিবরণ
-          <RequiredMark />
-        </label>
-
-        <p className="mb-3 text-xs text-slate-500">
-          প্রয়োজন অনুযায়ী অনুচ্ছেদ, শিরোনাম, তালিকা এবং অন্যান্য ফরম্যাটিং
-          ব্যবহার করে সম্পূর্ণ প্রতিবেদন লিখুন।
-        </p>
-
-        <RichTextEditor
-          content={
-            formData.detailedReport?.content ??
-            convertLegacyNarrative(formData.detailedReport?.narrative)
-          }
-          onChange={(content) =>
-            onChange({
-              ...formData,
-              detailedReport: {
-                ...formData.detailedReport,
-                content,
-              },
-            })
-          }
-          readOnly={readOnly}
-        />
-
-        <FieldError
-          validationErrors={validationErrors}
-          field="detailedReport.narrative"
-        />
-      </section>
-
-      {/* Page 3 - Statement of accused */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="mb-5 border-b border-slate-200 pb-3">
-          <p className="text-xs font-semibold text-green-800">পৃষ্ঠা ৩</p>
-
-          <h2 className="mt-2 text-lg font-bold text-slate-800">
-            আসামীর জবানবন্দী
-          </h2>
-        </div>
-
-        <label className={labelClass}>আসামীর জবানবন্দী</label>
-
-        <textarea
-          className={inputClass}
-          rows={14}
-          value={formData.accusedStatement ?? ""}
-          onChange={(e) =>
-            onChange({
-              ...formData,
-              accusedStatement: e.target.value,
-            })
-          }
-          disabled={readOnly}
-          placeholder="আসামীর জবানবন্দী লিখুন..."
-        />
-      </section>
-
-      {/* Page 4 - Forwarding information */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="mb-5 border-b border-slate-200 pb-3">
-          <p className="text-xs font-semibold text-green-800">পৃষ্ঠা ৪</p>
-
-          <h2 className="mt-2 text-lg font-bold text-slate-800">
-            প্রেরণ সংক্রান্ত তথ্য
-          </h2>
-        </div>
-
-        {/* Forest Conservator */}
-        <div className="space-y-4">
-          <h3 className="font-semibold text-slate-800">
-            ক। বন সংরক্ষকের নিকট প্রেরণ
-          </h3>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <label className={labelClass}>স্মারক নম্বর</label>
-
-              <input
-                className={inputClass}
-                value={
-                  formData.forwardingInformation?.toForestConservator
-                    ?.memoNumber ?? ""
-                }
-                onChange={(e) =>
-                  onChange({
-                    ...formData,
-                    forwardingInformation: {
-                      ...formData.forwardingInformation,
-                      toForestConservator: {
-                        ...formData.forwardingInformation?.toForestConservator,
-                        memoNumber: e.target.value,
-                      },
-                    },
-                  })
-                }
-                disabled={readOnly}
-              />
-            </div>
-
-            <div>
-              <label className={labelClass}>তারিখ</label>
-
-              <input
-                type="date"
-                className={inputClass}
-                value={
-                  formData.forwardingInformation?.toForestConservator
-                    ?.memoDate ?? ""
-                }
-                onChange={(e) =>
-                  onChange({
-                    ...formData,
-                    forwardingInformation: {
-                      ...formData.forwardingInformation,
-                      toForestConservator: {
-                        ...formData.forwardingInformation?.toForestConservator,
-                        memoDate: e.target.value,
-                      },
-                    },
-                  })
-                }
-                disabled={readOnly}
-              />
             </div>
           </div>
 
-          <p className="rounded-lg bg-slate-50 p-4 text-sm leading-7 text-slate-600">
-            জব্দ মালের রিপোর্টের কপি ও সময় জারীর জন্য আবেদন পত্রসহ সংশ্লিষ্ট
-            বিভাগের বন সংরক্ষকের নিকট প্রেরণ।
-          </p>
-        </div>
-
-        <div className="my-7 border-t border-slate-200" />
-
-        {/* Magistrate */}
-        <div className="space-y-4">
-          <h3 className="font-semibold text-slate-800">
-            খ। ম্যাজিস্ট্রেটের নিকট প্রেরণ
-          </h3>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <label className={labelClass}>স্মারক নম্বর</label>
-
-              <input
-                className={inputClass}
-                value={
-                  formData.forwardingInformation?.toMagistrate?.memoNumber ?? ""
-                }
-                onChange={(e) =>
-                  onChange({
-                    ...formData,
-                    forwardingInformation: {
-                      ...formData.forwardingInformation,
-                      toMagistrate: {
-                        ...formData.forwardingInformation?.toMagistrate,
-                        memoNumber: e.target.value,
-                      },
-                    },
-                  })
-                }
-                disabled={readOnly}
-              />
+          {/* Forwarding to Magistrate */}
+          <div className="mt-16 space-y-6 text-sm">
+            <div className="ml-auto w-[55%] space-y-2 text-right">
+              <p>
+                {formData.officeInformation?.revenueStation ?? ""} রাজস্ব মোকাম
+              </p>
+              <p>{formData.officeInformation?.range ?? ""} রেঞ্জ</p>
             </div>
 
-            <div>
-              <label className={labelClass}>তারিখ</label>
+            <div className="ml-auto w-[55%] space-y-4">
+              <p>
+                স্মারক নংঃ{" "}
+                <input
+                  className="w-52 border-b border-dotted border-slate-700 bg-transparent outline-none"
+                  value={magistrateMemoNumber}
+                  onChange={(e) => setMagistrateMemoNumber(e.target.value)}
+                  disabled={readOnly && !canEditMagistrateMemo}
+                />
+              </p>
 
-              <input
-                type="date"
-                className={inputClass}
-                value={
-                  formData.forwardingInformation?.toMagistrate?.memoDate ?? ""
-                }
-                onChange={(e) =>
-                  onChange({
-                    ...formData,
-                    forwardingInformation: {
-                      ...formData.forwardingInformation,
-                      toMagistrate: {
-                        ...formData.forwardingInformation?.toMagistrate,
-                        memoDate: e.target.value,
-                      },
-                    },
-                  })
-                }
-                disabled={readOnly}
-              />
+              <p>
+                তারিখঃ{" "}
+                <BanglaDateInput
+                  value={magistrateMemoDate}
+                  onChange={setMagistrateMemoDate}
+                  disabled={readOnly && !canEditMagistrateMemo}
+                  ariaLabel="ম্যাজিস্ট্রেটের স্মারক তারিখ নির্বাচন করুন"
+                />
+              </p>
             </div>
 
-            <div className="sm:col-span-2">
-              <label className={labelClass}>ম্যাজিস্ট্রেটের দপ্তর</label>
+            <textarea
+              className="mt-8 min-h-24 w-full resize-y border-b border-dotted border-slate-400 bg-transparent text-justify text-sm leading-8 text-slate-900 outline-none focus:border-green-700 print:hidden"
+              value={
+                formData.forwardingInformation?.toMagistrate?.forwardingText ??
+                "সমন জারীর আবেদন পত্র এবং নিয়ে বর্ণিত দলিলাদিসহ ম্যাজিস্ট্রেটের নিকট প্রেরিত হইল।"
+              }
+              onChange={(e) =>
+                updateForwardingText("toMagistrate", e.target.value)
+              }
+              disabled={readOnly && !canEditMagistrateMemo}
+              placeholder="ম্যাজিস্ট্রেটের নিকট প্রেরণের বিবরণ লিখুন..."
+            />
+            <p className="hidden whitespace-pre-wrap text-justify text-sm leading-8 print:block">
+              {formData.forwardingInformation?.toMagistrate?.forwardingText ??
+                `সমন জারীর আবেদন পত্র এবং নিম্নে বর্ণিত দলিলাদিসহ ${
+                  formData.officeInformation?.revenueStation ?? ""
+                } ম্যাজিস্ট্রেটের নিকট প্রেরিত হইল।`}
+            </p>
 
-              <input
-                className={inputClass}
-                value={
-                  formData.forwardingInformation?.toMagistrate
-                    ?.magistrateOffice ?? ""
-                }
-                onChange={(e) =>
-                  onChange({
-                    ...formData,
-                    forwardingInformation: {
-                      ...formData.forwardingInformation,
-                      toMagistrate: {
-                        ...formData.forwardingInformation?.toMagistrate,
-                        magistrateOffice: e.target.value,
-                      },
-                    },
-                  })
-                }
-                disabled={readOnly}
-              />
+            <div className="mt-12 flex justify-end">
+              <div className="w-56 text-center">
+                <ForwardingSignature
+                  signature={forwardingSignatures?.toMagistrate}
+                  status={forwardingSignatureStatuses?.toMagistrate.status}
+                />
+                {canEditMagistrateMemo && (
+                  <div className="mb-4 flex flex-wrap gap-2 print:hidden">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSaveForwardingMemo?.(
+                          "toMagistrate",
+                          magistrateMemoNumber,
+                          magistrateMemoDate,
+                          formData.forwardingInformation?.toMagistrate?.forwardingText ??
+                            `সমন জারীর আবেদন পত্র এবং নিম্নে বর্ণিত দলিলাদিসহ ${
+                              formData.officeInformation?.revenueStation ?? ""
+                            } ম্যাজিস্ট্রেটের নিকট প্রেরিত হইল।`,
+                          "digital",
+                        )
+                      }
+                      disabled={
+                        isSavingMagistrateMemo ||
+                        !magistrateMemoNumber.trim() ||
+                        !magistrateMemoDate
+                      }
+                      className="rounded-lg bg-green-800 px-4 py-2 text-xs font-semibold text-white hover:bg-green-900 disabled:opacity-50"
+                    >
+                      {isSavingMagistrateMemo
+                        ? "Saving..."
+                        : "Save with Digital Signature"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSaveForwardingMemo?.(
+                          "toMagistrate",
+                          magistrateMemoNumber,
+                          magistrateMemoDate,
+                          formData.forwardingInformation?.toMagistrate?.forwardingText ??
+                            `সমন জারীর আবেদন পত্র এবং নিম্নে বর্ণিত দলিলাদিসহ ${
+                              formData.officeInformation?.revenueStation ?? ""
+                            } ম্যাজিস্ট্রেটের নিকট প্রেরিত হইল।`,
+                          "physical_pending",
+                        )
+                      }
+                      disabled={
+                        isSavingMagistrateMemo ||
+                        !magistrateMemoNumber.trim() ||
+                        !magistrateMemoDate
+                      }
+                      className="rounded-lg bg-gray-700 px-4 py-2 text-xs font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
+                    >
+                      {isSavingMagistrateMemo
+                        ? "Saving..."
+                        : "Save without Digital Signature"}
+                    </button>
+                  </div>
+                )}
+
+                <p className="font-semibold">বন সংরক্ষক,</p>
+                <p className="font-semibold">ভারপ্রাপ্ত অফিসার</p>
+                <p>................................ ডিভিশন</p>
+              </div>
             </div>
           </div>
 
-          <p className="rounded-lg bg-slate-50 p-4 text-sm leading-7 text-slate-600">
-            সমন জারীর আবেদন পত্র এবং সংশ্লিষ্ট দলিলাদিসহ নির্ধারিত
-            ম্যাজিস্ট্রেটের নিকট প্রেরণ।
-          </p>
+          {/* Official form references */}
+          <div className="mt-12 space-y-2 text-xs">
+            <p>এস.আর.ও(এম) ১৫৬/৭৫-৮৪৭, তাং ৯-৯-১৯৭৫</p>
+            <p>রা.এস.এম-৯৭/৯৮-১০০৬০ এক্র- ১ লক্ষ কপি, ১৯৯৭।</p>
+          </div>
         </div>
       </section>
     </div>

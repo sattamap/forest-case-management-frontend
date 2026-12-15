@@ -1,4 +1,3 @@
-
 import type { UserRole } from "./auth.types";
 import type { PORDraftData } from "./por.types";
 
@@ -15,8 +14,7 @@ export const CASE_STATUSES = {
   CLOSED: "closed",
 } as const;
 
-export type CaseStatus =
-  (typeof CASE_STATUSES)[keyof typeof CASE_STATUSES];
+export type CaseStatus = (typeof CASE_STATUSES)[keyof typeof CASE_STATUSES];
 
 // --------------------------------------------------
 // Review levels
@@ -28,8 +26,7 @@ export const REVIEW_LEVELS = {
   SUPER_ADMIN: "super_admin",
 } as const;
 
-export type ReviewLevel =
-  (typeof REVIEW_LEVELS)[keyof typeof REVIEW_LEVELS];
+export type ReviewLevel = (typeof REVIEW_LEVELS)[keyof typeof REVIEW_LEVELS];
 
 // --------------------------------------------------
 // Administrative review statuses
@@ -70,10 +67,49 @@ export interface CaseUserReference {
   role: UserRole;
 }
 
-export type CaseUserAssignment =
-  | CaseUserReference
-  | string
-  | null;
+export type CaseUserAssignment = CaseUserReference | string | null;
+
+// --------------------------------------------------
+// Historical signature snapshots
+// --------------------------------------------------
+
+export interface CaseSignatureSnapshot {
+  userId: string;
+  name: string;
+  imageUrl: string;
+  designation: string;
+  signedAt: string;
+}
+
+export interface CaseForwardingSignatures {
+  toForestConservator: CaseSignatureSnapshot | null;
+  toMagistrate: CaseSignatureSnapshot | null;
+}
+
+// --------------------------------------------------
+// Forwarding signature statuses
+// --------------------------------------------------
+
+export const FORWARDING_SIGNATURE_STATUSES = {
+  NOT_SIGNED: "not_signed",
+  DIGITALLY_SIGNED: "digitally_signed",
+  PENDING_PHYSICAL_SIGNATURE: "pending_physical_signature",
+  PHYSICALLY_SIGNED: "physically_signed",
+} as const;
+
+export type ForwardingSignatureStatus =
+  (typeof FORWARDING_SIGNATURE_STATUSES)[keyof typeof FORWARDING_SIGNATURE_STATUSES];
+
+export interface CaseForwardingSignatureStatus {
+  status: ForwardingSignatureStatus;
+  physicalSignatureConfirmedAt: string | null;
+  physicalSignatureConfirmedBy: string | null;
+}
+
+export interface CaseForwardingSignatureStatuses {
+  toForestConservator: CaseForwardingSignatureStatus;
+  toMagistrate: CaseForwardingSignatureStatus;
+}
 
 // --------------------------------------------------
 // Case review history
@@ -146,6 +182,11 @@ export interface Case {
   history: CaseHistory[];
 
   reopenHistory: CaseReopenHistory[];
+  // Historical Moderator and Admin signatures.
+  forwardingSignatures: CaseForwardingSignatures;
+
+  // Status of Moderator and Admin forwarding signatures.
+  forwardingSignatureStatuses: CaseForwardingSignatureStatuses;
 
   createdAt: string;
   updatedAt: string;
@@ -189,6 +230,10 @@ export interface CaseCommentInput {
   comments: string;
 }
 
+export interface ForwardCaseInput extends CaseCommentInput {
+  forwardingText: string;
+}
+
 export interface ReopenCaseInput {
   reason: string;
 }
@@ -196,4 +241,20 @@ export interface ReopenCaseInput {
 export interface ForwardOfficialApprovalInput {
   comments: string;
   destination: string;
+}
+
+// --------------------------------------------------
+// Forwarding memo inputs
+// --------------------------------------------------
+
+export type ForwardingMemoTarget = "toForestConservator" | "toMagistrate";
+
+export type ForwardingSigningMethod = "digital" | "physical_pending";
+
+export interface SaveCaseForwardingMemoInput {
+  target: ForwardingMemoTarget;
+  memoNumber: string;
+  memoDate: string;
+  forwardingText: string;
+  signingMethod: ForwardingSigningMethod;
 }

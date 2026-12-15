@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type SubmitEvent } from "react";
+import { Link } from "react-router-dom";
 import axios from "axios";
 
 import userService from "../../services/user.service";
@@ -46,6 +47,9 @@ function UserManagementPage() {
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
 
   const loadUsers = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
     try {
       const filters: UserListFilters = {
         page,
@@ -58,7 +62,6 @@ function UserManagementPage() {
 
       const response = await userService.getAllUsers(filters);
 
-      // Update React state after the asynchronous request completes.
       setUsers(response.data);
       setTotalPages(response.pagination.totalPages);
       setTotalUsers(response.pagination.total);
@@ -74,12 +77,61 @@ function UserManagementPage() {
     }
   }, [page, roleFilter, statusFilter]);
 
+  // Fetch users on first render and whenever filters or pagination change.
+  // State updates happen after the request resolves, not synchronously
+  // inside the effect body.
+  useEffect(() => {
+    let cancelled = false;
+
+    const filters: UserListFilters = {
+      page,
+      limit: 10,
+      ...(roleFilter ? { role: roleFilter as UserRole } : {}),
+      ...(statusFilter
+        ? { status: statusFilter as "active" | "inactive" }
+        : {}),
+    };
+
+    userService
+      .getAllUsers(filters)
+      .then((response) => {
+        if (cancelled) return;
+
+        setUsers(response.data);
+        setTotalPages(response.pagination.totalPages);
+        setTotalUsers(response.pagination.total);
+        setError("");
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+
+        setError(
+          axios.isAxiosError(err)
+            ? (err.response?.data?.message ?? "Unable to load users.")
+            : "Unable to load users.",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [page, roleFilter, statusFilter]);
+
   const handleRoleFilter = (value: string) => {
+    setLoading(true);
+    setError("");
     setRoleFilter(value);
     setPage(1);
   };
 
   const handleStatusFilter = (value: string) => {
+    setLoading(true);
+    setError("");
     setStatusFilter(value);
     setPage(1);
   };
@@ -87,7 +139,13 @@ function UserManagementPage() {
   const handleUserCreated = async () => {
     setShowCreateModal(false);
     setSuccessMessage("User created successfully.");
-    setPage(1);
+
+    if (page !== 1) {
+      setLoading(true);
+      setPage(1);
+      return;
+    }
+
     await loadUsers();
   };
 
@@ -134,9 +192,18 @@ function UserManagementPage() {
       {/* Page Heading */}
       <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <p className="text-sm font-medium text-green-800">
-            Dashboard / User Management
-          </p>
+          <div className="flex items-center gap-2 text-sm">
+            <Link
+              to="/dashboard"
+              className="font-medium text-green-800 transition hover:text-green-950 hover:underline"
+            >
+              Dashboard
+            </Link>
+
+            <span className="text-slate-400">/</span>
+
+            <span className="font-medium text-slate-500">User Management</span>
+          </div>
 
           <h1 className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">
             User Management
@@ -222,6 +289,8 @@ function UserManagementPage() {
         <button
           type="button"
           onClick={() => {
+            setLoading(true);
+            setError("");
             setRoleFilter("");
             setStatusFilter("");
             setPage(1);
@@ -239,7 +308,10 @@ function UserManagementPage() {
 
           <button
             type="button"
-            onClick={() => void loadUsers()}
+            onClick={() => {
+              setLoading(true);
+              void loadUsers();
+            }}
             className="text-xs font-semibold text-green-800 hover:text-green-950"
           >
             Refresh
@@ -256,7 +328,10 @@ function UserManagementPage() {
 
             <button
               type="button"
-              onClick={() => void loadUsers()}
+              onClick={() => {
+                setLoading(true);
+                void loadUsers();
+              }}
               className="mt-4 rounded-lg bg-green-800 px-4 py-2 text-sm text-white"
             >
               Try Again
@@ -276,6 +351,7 @@ function UserManagementPage() {
                   <th className="px-5 py-4">Admin</th>
                   <th className="px-5 py-4">Moderator</th>
                   <th className="px-5 py-4">Status</th>
+                  <th className="px-5 py-4">Actions</th>
                 </tr>
               </thead>
 
@@ -376,7 +452,10 @@ function UserManagementPage() {
               <button
                 type="button"
                 disabled={page <= 1}
-                onClick={() => setPage((previous) => previous - 1)}
+                onClick={() => {
+                  setLoading(true);
+                  setPage((previous) => previous - 1);
+                }}
                 className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Previous
@@ -385,7 +464,10 @@ function UserManagementPage() {
               <button
                 type="button"
                 disabled={page >= totalPages}
-                onClick={() => setPage((previous) => previous + 1)}
+                onClick={() => {
+                  setLoading(true);
+                  setPage((previous) => previous + 1);
+                }}
                 className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Next
@@ -441,9 +523,6 @@ function CreateUserModal({ onClose, onCreated }: CreateUserModalProps) {
     let cancelled = false;
 
     const loadAssignments = async () => {
-      setLoadingAssignments(true);
-      setError("");
-
       try {
         if (role === "moderator") {
           const response = await userService.getAllUsers({
@@ -498,7 +577,7 @@ function CreateUserModal({ onClose, onCreated }: CreateUserModalProps) {
     };
   }, [role]);
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     setError("");
@@ -659,8 +738,13 @@ function CreateUserModal({ onClose, onCreated }: CreateUserModalProps) {
               id="newUserRole"
               value={role}
               onChange={(event) => {
-                setRole(
-                  event.target.value as Exclude<UserRole, "super_admin"> | "",
+                const nextRole = event.target.value as
+                  | Exclude<UserRole, "super_admin">
+                  | "";
+
+                setRole(nextRole);
+                setLoadingAssignments(
+                  nextRole === "moderator" || nextRole === "data_entry",
                 );
                 setAdminId("");
                 setModeratorId("");
@@ -881,7 +965,7 @@ function EditUserModal({ user, onClose, onUpdated }: EditUserModalProps) {
     };
   }, [user.role]);
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     setError("");

@@ -6,6 +6,7 @@ import UserManagementPage from "../pages/users/UserManagementPage";
 import MyCasesPage from "../pages/cases/MyCasesPage";
 import CreateCasePage from "../pages/cases/CreateCasePage";
 import CaseDetailsPage from "../pages/cases/CaseDetailsPage";
+import SignatureSettingsPage from "../pages/profile/SignatureSettingsPage";
 
 import ProtectedRoute from "./ProtectedRoute";
 import { useAuth } from "../hooks/useAuth";
@@ -85,6 +86,15 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <CaseDetailsPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/signature"
+        element={
+          <ProtectedRoute allowedRoles={["admin", "moderator"]}>
+            <SignatureSettingsPage />
           </ProtectedRoute>
         }
       />

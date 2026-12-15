@@ -2,7 +2,12 @@ import { useEffect } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
-import { AlignLeft, AlignCenter, AlignRight, AlignJustify } from "lucide-react";
+import {
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify,
+} from "lucide-react";
 import type { PORRichTextDocument } from "../../types/por.types";
 
 interface RichTextEditorProps {
