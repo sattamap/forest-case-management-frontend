@@ -228,14 +228,14 @@ export function cleanPORDraftData(input: PORDraftData): PORDraftData {
     if (magistrate) {
       const memoNumber = cleanText(magistrate.memoNumber);
       const memoDate = cleanText(magistrate.memoDate);
-      const magistrateOffice = cleanText(magistrate.magistrateOffice);
+      const forwardingText = cleanText(magistrate.forwardingText);
       const approval = cleanApproval(magistrate.approval);
 
-      if (memoNumber || memoDate || magistrateOffice || approval) {
+      if (memoNumber || memoDate || forwardingText || approval) {
         cleanedForwarding.toMagistrate = {
           ...(memoNumber ? { memoNumber } : {}),
           ...(memoDate ? { memoDate } : {}),
-          ...(magistrateOffice ? { magistrateOffice } : {}),
+          ...(forwardingText ? { forwardingText } : {}),
           ...(approval ? { approval } : {}),
         };
       }
