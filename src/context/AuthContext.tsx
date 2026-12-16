@@ -1,18 +1,9 @@
-
-import {
-  useCallback,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import AuthContext from "./auth-context";
 import authService from "../services/auth.service";
 
-import type {
-  AuthUser,
-  LoginCredentials,
-} from "../types/auth.types";
+import type { AuthUser, LoginCredentials } from "../types/auth.types";
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -31,8 +22,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const refreshUser = useCallback(async (): Promise<void> => {
     try {
       await getCurrentUser();
-    } catch (error) {
-      console.error("Unable to restore authentication session:", error);
+    } catch {
       setUser(null);
     }
   }, [getCurrentUser]);
@@ -42,7 +32,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       const response = await authService.login(credentials);
       setUser(response.data.user);
     },
-    []
+    [],
   );
 
   const logout = useCallback(async (): Promise<void> => {
