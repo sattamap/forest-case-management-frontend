@@ -27,16 +27,13 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     setUser(response.data.user);
   }, []);
 
+  // Axios interceptor in api.ts handles token refreshing.
   const refreshUser = useCallback(async (): Promise<void> => {
     try {
       await getCurrentUser();
-    } catch {
-      try {
-        await authService.refresh();
-        await getCurrentUser();
-      } catch {
-        setUser(null);
-      }
+    } catch (error) {
+      console.error("Unable to restore authentication session:", error);
+      setUser(null);
     }
   }, [getCurrentUser]);
 
