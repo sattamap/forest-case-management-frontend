@@ -15,7 +15,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   const getCurrentUser = useCallback(async (): Promise<void> => {
     const response = await authService.getMe();
-    setUser(response.data.user);
+    setUser(response.data.user ?? null);
   }, []);
 
   // Axios interceptor in api.ts handles token refreshing.
